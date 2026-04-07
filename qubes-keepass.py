@@ -19,6 +19,12 @@ require_version('Secret', '1')
 from gi.repository import Secret
 
 
+parser = argparse.ArgumentParser(description='''qubes-keepass v1.2.2 - A rofi based KeePassXC frontend for Qubes''')
+parser.add_argument('qube', help='qube to copy the credential to')
+parser.add_argument('--trust-level', type=int, help='numerical trust level of the qube')
+parser.add_argument('--config', help='path to the configuration file')
+
+
 def lcut(item: str, padding: int) -> str:
     '''
     Pad the item to the specified length with spaces or cut it
@@ -854,6 +860,7 @@ class CredentialCollection:
         mappings += ['-kb-custom-2', Config.get('copy_username')]
         mappings += ['-kb-custom-3', Config.get('copy_url')]
         mappings += ['-kb-custom-4', Config.get('copy_totp')]
+        mappings += ['-kb-secondary-copy', '']
 
         print('[+] Starting rofi.')
         process = subprocess.Popen(['rofi'] + Config.get_rofi_options() + ['-mesg', rofi_mesg] + mappings,
@@ -890,12 +897,6 @@ class CredentialCollection:
                 credentials.append(credential)
 
         return CredentialCollection(credentials)
-
-
-parser = argparse.ArgumentParser(description='''qubes-keepass v1.2.1 - A rofi based KeePassXC frontend for Qubes''')
-parser.add_argument('qube', help='qube to copy the credential to')
-parser.add_argument('--trust-level', type=int, help='numerical trust level of the qube')
-parser.add_argument('--config', help='path to the configuration file')
 
 
 def main() -> None:
