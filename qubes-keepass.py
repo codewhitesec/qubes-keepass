@@ -595,17 +595,14 @@ class Credential:
         self.item.load_secret_sync()
         return self.item.get_secret().get_text()
 
-
     def get_totp(self) -> str:
         '''
         Obtain the TOTP token from selected entry
 
         Parameters:
             None
-
         Returns:
             TOTP token
-
 
         Current issue with self.item.get_attributes().get('TOTP') does not reload the database.
         This results in a non renual of the TOTP attribute.
@@ -622,7 +619,6 @@ class Credential:
             otp_value = self.item.get_attributes().get('otp').split("?")[1].split("&")[0].split("=")
             if otp_value[0] == "secret":
                 return pyotp.TOTP(otp_value[1]).now()
-
 
     def copy_to_qube(self, attribute: int, qube: str, trust_level: int) -> None:
         '''
