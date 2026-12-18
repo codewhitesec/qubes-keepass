@@ -16,7 +16,7 @@ from gi import require_version
 
 require_version('Secret', '1')
 
-from gi.repository import Secret
+from gi.repository import Gio, GLib, Secret
 
 
 parser = argparse.ArgumentParser(description='''qubes-keepass v1.2.2 - A rofi based KeePassXC frontend for Qubes''')
@@ -603,28 +603,23 @@ class Credential:
 
     def get_totp(self) -> str:
         '''
-        Obtain the TOTP token from selected entry
+        Obtain the current TOTP token for the credential. KeePassXC exposes the
+        token within the TOTP attribute and recomputes it on each DBus access.
+        As libsecret caches the attributes when the item is loaded, the property
+        is requested directly via DBus to make sure the token is up to date.
 
         Parameters:
             None
+
         Returns:
-            TOTP token
-
-        Current issue with self.item.get_attributes().get('TOTP') does not reload the database.
-        This results in a non renual of the TOTP attribute.
+            TOTP token or None if the credential has no TOTP configured
         '''
+        params = GLib.Variant('(ss)', ('org.freedesktop.Secret.Item', 'Attributes'))
+        result = self.item.get_connection().call_sync(self.item.get_name(), self.item.get_object_path(),
+                                                      'org.freedesktop.DBus.Properties', 'Get', params,
+                                                      GLib.VariantType('(v)'), Gio.DBusCallFlags.NONE, -1, None)
 
-        if Config.getboolean('view_totp'):
-            try:
-                import pyotp
-            except ImportError:
-                print(f'[-] To use TOTP the library pyotp is needed')
-                return
-            
-        if "totp" in self.item.get_attributes().get('otp'):
-            otp_value = self.item.get_attributes().get('otp').split("?")[1].split("&")[0].split("=")
-            if otp_value[0] == "secret":
-                return pyotp.TOTP(otp_value[1]).now()
+        return result.unpack()[0].get('TOTP')
 
     def copy_to_qube(self, attribute: int, qube: str, trust_level: int) -> None:
         '''
@@ -686,10 +681,13 @@ class Credential:
             value = self.url
 
         elif attribute == 13:
-            if self.attributes.get('TOTP') is None:
-                return
-            print(f'[+] Copying url of TOTP {self.title} to {qube}.')
             value = self.get_totp()
+
+            if value is None:
+                print(f'[-] Credential {self.title} has no TOTP configured.')
+                return
+
+            print(f'[+] Copying TOTP of credential {self.title} to {qube}.')
 
         perform_copy(qube, value)
 
